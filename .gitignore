@@ -1,0 +1,43 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Databases and user data
+*.db
+*.sqlite
+*.sqlite3
+expenses.json
+
+# Node.js
+node_modules/
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.tanstack/
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Git backup folders
+**/.git_backup/
+# Backup files
+*.bak
