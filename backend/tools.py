@@ -1,18 +1,20 @@
 from datetime import datetime
 from collections import defaultdict
 
-from database import get_connection, init_db
-
-init_db()
+from database import get_connection
 
 
 def _load_expenses(user_id: int) -> list:
-    """Read all expenses of one user as a list of dicts."""
+    """Read all expenses of one user."""
 
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT id, amount, category, description, date "
-            "FROM expenses WHERE user_id = ? ORDER BY id",
+            """
+            SELECT id, amount, category, description, date
+            FROM expenses
+            WHERE user_id = %s
+            ORDER BY id
+            """,
             (user_id,),
         ).fetchall()
 
@@ -20,12 +22,13 @@ def _load_expenses(user_id: int) -> list:
 
 
 def add_expense(user_id: int, amount: float, category: str, description: str) -> dict:
-    """Add a new expense for the given user."""
+    """Add a new expense."""
 
     if amount <= 0:
         return {"success": False, "error": "Amount must be greater than zero."}
 
     description = description.strip()
+
     if not description:
         description = category
 
@@ -33,11 +36,16 @@ def add_expense(user_id: int, amount: float, category: str, description: str) ->
 
     with get_connection() as conn:
         cursor = conn.execute(
-            "INSERT INTO expenses (user_id, amount, category, description, date) "
-            "VALUES (?, ?, ?, ?, ?)",
+            """
+            INSERT INTO expenses
+            (user_id, amount, category, description, date)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
             (user_id, amount, category, description, date),
         )
-        new_id = cursor.lastrowid
+
+        new_id = cursor.fetchone()["id"]
 
     expense = {
         "id": new_id,
@@ -61,16 +69,22 @@ def get_expenses(user_id: int) -> dict:
 
 
 def calculate_total(user_id: int) -> dict:
-    """Calculate the total amount of the user's expenses."""
+    """Calculate total expenses."""
 
     expenses = _load_expenses(user_id)
     total = sum(expense["amount"] for expense in expenses)
 
-    return {"success": True, "data": {"total": total, "count": len(expenses)}}
+    return {
+        "success": True,
+        "data": {
+            "total": total,
+            "count": len(expenses)
+        }
+    }
 
 
 def get_expenses_by_category(user_id: int, category: str) -> dict:
-    """Get the user's expenses belonging to a specific category."""
+    """Get expenses by category."""
 
     expenses = _load_expenses(user_id)
 
@@ -83,11 +97,12 @@ def get_expenses_by_category(user_id: int, category: str) -> dict:
 
 
 def get_expenses_by_date(user_id: int, start_date: str, end_date: str) -> dict:
-    """Get the user's expenses between start_date and end_date (inclusive)."""
+    """Get expenses between two dates."""
 
     try:
         start = datetime.strptime(start_date, "%Y-%m-%d")
         end = datetime.strptime(end_date, "%Y-%m-%d")
+
     except ValueError:
         return {
             "success": False,
@@ -101,6 +116,7 @@ def get_expenses_by_date(user_id: int, start_date: str, end_date: str) -> dict:
         }
 
     expenses = _load_expenses(user_id)
+
     filtered_expenses = []
 
     for expense in expenses:
@@ -113,13 +129,17 @@ def get_expenses_by_date(user_id: int, start_date: str, end_date: str) -> dict:
 
 
 def delete_expense(user_id: int, expense_id: int) -> dict:
-    """Delete one of the user's expenses by its ID."""
+    """Delete one expense belonging to the user."""
 
     with get_connection() as conn:
         cursor = conn.execute(
-            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            """
+            DELETE FROM expenses
+            WHERE id = %s AND user_id = %s
+            """,
             (expense_id, user_id),
         )
+
         deleted = cursor.rowcount
 
     if deleted == 0:
@@ -137,20 +157,15 @@ def delete_expense(user_id: int, expense_id: int) -> dict:
 
 
 def get_dashboard_stats(user_id: int) -> dict:
-    """Calculate dashboard statistics for one user."""
+    """Calculate dashboard statistics."""
 
     expenses = _load_expenses(user_id)
 
-    # Total expenses
     total = sum(expense["amount"] for expense in expenses)
-
-    # Total transactions
     count = len(expenses)
 
-    # Average expense
     average = total / count if count > 0 else 0
 
-    # Category breakdown
     category_totals = {}
 
     for expense in expenses:
@@ -160,15 +175,12 @@ def get_dashboard_stats(user_id: int) -> dict:
             category_totals.get(category, 0) + expense["amount"]
         )
 
-    # Top spending category
     top_category = (
         max(category_totals, key=category_totals.get)
         if category_totals else None
     )
 
-    # Monthly breakdown - last 6 months
     current_date = datetime.now()
-
     monthly_totals = defaultdict(float)
 
     for i in range(5, -1, -1):

@@ -6,12 +6,60 @@ from pydantic import BaseModel
 from auth import register_user, verify_user, create_token, decode_token
 from main import chat_with_ai, get_system_prompt
 from tools import get_dashboard_stats
-
+import os
 app = FastAPI(title="AI Expense Tracker")
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:8081"
+)
+
+
+@app.get("/")
+def health_check():
+    return {
+        "status": "ok",
+        "message": "AI Expense Tracker API is running"
+    }
+
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        FRONTEND_URL,
+        "http://localhost:8081",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        FRONTEND_URL,
+        "http://localhost:8081",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:8081"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        FRONTEND_URL,
+        "http://localhost:8081",
+    ],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
